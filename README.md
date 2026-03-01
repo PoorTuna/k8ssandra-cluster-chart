@@ -314,7 +314,7 @@ k8ssandra/
 
 ## License
 
-Apache License 2.0
+MIT License
 
 ---
 Chart maintained for use with [k8ssandra-operator](https://github.com/k8ssandra/k8ssandra-operator) v1.30.2.

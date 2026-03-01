@@ -23,8 +23,19 @@
 .github/
 .gitlab-ci.yml
 Jenkinsfile
-# Documentation source (rendered README is included)
+# Documentation and non-chart files
+README.md
+LICENSE
+LICENSE.*
+UPGRADE.md
+CHANGELOG.md
+CONTRIBUTING.md
 docs/
+examples/
+# Build / container files
+Makefile
+Dockerfile
+docker-compose*.yml
 # Test files
 tests/
 ci/
