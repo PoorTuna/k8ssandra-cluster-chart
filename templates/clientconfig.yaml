@@ -1,11 +1,3 @@
-{{/*
-=======================================================================
-  ClientConfig Custom Resources
-  API Group: config.k8ssandra.io/v1beta1
-=======================================================================
-Creates one ClientConfig CR per entry in .Values.clientConfigs.
-Used for multi-cluster operator communication (remote kubeconfigs).
-*/}}
 {{- range .Values.clientConfigs }}
 ---
 apiVersion: config.k8ssandra.io/v1beta1

@@ -1,12 +1,3 @@
-{{/*
-=======================================================================
-  Helm Test — verify the K8ssandraCluster CR exists and is accepted
-=======================================================================
-This test creates a short-lived pod that uses kubectl to verify the
-K8ssandraCluster resource was created and is being reconciled by the
-operator. It does NOT wait for the full cluster to become ready (that
-can take 5-15 min depending on size).
-*/}}
 {{- if .Values.k8ssandraCluster.enabled }}
 apiVersion: v1
 kind: Pod
@@ -29,22 +20,22 @@ spec:
         - /bin/sh
         - -ec
         - |
-          echo "=== Verifying K8ssandraCluster CR exists ==="
+          echo "Verifying K8ssandraCluster CR exists..."
           kubectl get k8ssandraclusters.k8ssandra.io \
             {{ include "k8ssandra-cluster.fullname" . }} \
             -n {{ .Release.Namespace }} \
             -o jsonpath='{.metadata.name}' && echo ""
 
-          echo "=== Checking K8ssandraCluster status ==="
+          echo "Checking K8ssandraCluster status..."
           kubectl get k8ssandraclusters.k8ssandra.io \
             {{ include "k8ssandra-cluster.fullname" . }} \
             -n {{ .Release.Namespace }} \
             -o jsonpath='{.status.conditions[*].type}' && echo ""
 
-          echo "=== Listing CassandraDatacenters ==="
+          echo "Listing CassandraDatacenters..."
           kubectl get cassandradatacenters -n {{ .Release.Namespace }} || true
 
-          echo "=== Test passed: K8ssandraCluster CR is present ==="
+          echo "Test passed: K8ssandraCluster CR is present."
 ---
 apiVersion: v1
 kind: ServiceAccount

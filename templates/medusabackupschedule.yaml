@@ -1,11 +1,3 @@
-{{/*
-=======================================================================
-  MedusaBackupSchedule Custom Resources
-  API Group: medusa.k8ssandra.io/v1alpha1
-=======================================================================
-Creates one MedusaBackupSchedule CR per entry in .Values.medusaBackupSchedules.
-Requires that Medusa is enabled on the K8ssandraCluster.
-*/}}
 {{- range .Values.medusaBackupSchedules }}
 ---
 apiVersion: medusa.k8ssandra.io/v1alpha1
@@ -25,10 +17,7 @@ metadata:
     {{- $annot | nindent 4 }}
   {{- end }}
 spec:
-  # -- Cron schedule expression (required)
   cronSchedule: {{ .cronSchedule | quote }}
-
-  # -- Backup specification
   backupSpec:
     cassandraDatacenter: {{ .backupSpec.cassandraDatacenter | quote }}
     {{- with .backupSpec.backupType }}

@@ -1,9 +1,3 @@
-{{/*
-=======================================================================
-  K8ssandraCluster Custom Resource
-  API Group: k8ssandra.io/v1alpha1
-=======================================================================
-*/}}
 {{- if .Values.k8ssandraCluster.enabled }}
 apiVersion: k8ssandra.io/v1alpha1
 kind: K8ssandraCluster
@@ -21,29 +15,17 @@ metadata:
     {{- $annot | nindent 4 }}
   {{- end }}
 spec:
-  # ---------------------------------------------------------------------------
-  # Authentication
-  # ---------------------------------------------------------------------------
   auth: {{ .Values.k8ssandraCluster.auth }}
 
-  # ---------------------------------------------------------------------------
-  # Secrets Provider
-  # ---------------------------------------------------------------------------
   {{- if .Values.k8ssandraCluster.secretsProvider }}
   secretsProvider: {{ .Values.k8ssandraCluster.secretsProvider }}
   {{- end }}
 
-  # ---------------------------------------------------------------------------
-  # External Datacenters
-  # ---------------------------------------------------------------------------
   {{- with .Values.k8ssandraCluster.externalDatacenters }}
   externalDatacenters:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 
-  # ---------------------------------------------------------------------------
-  # Cassandra
-  # ---------------------------------------------------------------------------
   cassandra:
     {{- with .Values.k8ssandraCluster.cassandra.clusterName }}
     clusterName: {{ . | quote }}
@@ -74,13 +56,11 @@ spec:
     serviceAccount: {{ . | quote }}
     {{- end }}
 
-    # -- Storage --
     {{- with .Values.k8ssandraCluster.cassandra.storageConfig }}
     storageConfig:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Configuration --
     {{- with .Values.k8ssandraCluster.cassandra.config }}
     config:
       {{- if .cassandraYaml }}
@@ -97,25 +77,21 @@ spec:
       {{- end }}
     {{- end }}
 
-    # -- Networking --
     {{- with .Values.k8ssandraCluster.cassandra.networking }}
     networking:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Telemetry --
     {{- with .Values.k8ssandraCluster.cassandra.telemetry }}
     telemetry:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- CDC --
     {{- with .Values.k8ssandraCluster.cassandra.cdc }}
     cdc:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Encryption --
     {{- with .Values.k8ssandraCluster.cassandra.clientEncryptionStores }}
     clientEncryptionStores:
       {{- toYaml . | nindent 6 }}
@@ -126,13 +102,11 @@ spec:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- SuperUser --
     {{- with .Values.k8ssandraCluster.cassandra.superuserSecretRef }}
     superuserSecretRef:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Containers / Volumes (Cluster-wide) --
     {{- with .Values.k8ssandraCluster.cassandra.containers }}
     containers:
       {{- toYaml . | nindent 6 }}
@@ -153,13 +127,11 @@ spec:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Tolerations (Cluster-wide) --
     {{- with .Values.k8ssandraCluster.cassandra.tolerations }}
     tolerations:
       {{- toYaml . | nindent 6 }}
     {{- end }}
 
-    # -- Datacenters --
     datacenters:
     {{- range .Values.k8ssandraCluster.cassandra.datacenters }}
       - metadata:
@@ -228,25 +200,16 @@ spec:
         {{- end }}
     {{- end }}
 
-  # ---------------------------------------------------------------------------
-  # Medusa
-  # ---------------------------------------------------------------------------
   {{- with .Values.k8ssandraCluster.medusa }}
   medusa:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 
-  # ---------------------------------------------------------------------------
-  # Reaper
-  # ---------------------------------------------------------------------------
   {{- with .Values.k8ssandraCluster.reaper }}
   reaper:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 
-  # ---------------------------------------------------------------------------
-  # Stargate (DEPRECATED)
-  # ---------------------------------------------------------------------------
   {{- with .Values.k8ssandraCluster.stargate }}
   stargate:
     {{- toYaml . | nindent 4 }}

@@ -1,12 +1,3 @@
-{{/*
-=======================================================================
-  K8ssandraTask Custom Resources
-  API Group: control.k8ssandra.io/v1alpha1
-=======================================================================
-Creates one K8ssandraTask CR per entry in .Values.k8ssandraTasks.
-Each task targets the K8ssandraCluster created by this chart (by default)
-or can reference an external cluster.
-*/}}
 {{- range .Values.k8ssandraTasks }}
 ---
 apiVersion: control.k8ssandra.io/v1alpha1
@@ -26,7 +17,6 @@ metadata:
     {{- $annot | nindent 4 }}
   {{- end }}
 spec:
-  # -- Cluster reference
   cluster:
     {{- if .cluster }}
     {{- toYaml .cluster | nindent 4 }}
