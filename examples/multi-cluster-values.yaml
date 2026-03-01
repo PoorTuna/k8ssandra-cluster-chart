@@ -1,0 +1,106 @@
+# =============================================================================
+# Example: Multi-Cluster Deployment
+# =============================================================================
+# Two Cassandra DCs across two Kubernetes clusters. Requires:
+#   1. k8ssandra-operator installed in both clusters (control-plane + data-plane)
+#   2. A kubeconfig secret for the remote cluster
+#   3. ReplicatedSecret for cross-cluster secret sync
+#
+# Usage:
+#   # On the control-plane cluster:
+#   helm install multi-dc-cassandra ./k8ssandra \
+#     --namespace cassandra --create-namespace \
+#     -f examples/multi-cluster-values.yaml
+# =============================================================================
+
+k8ssandraCluster:
+  enabled: true
+  auth: true
+
+  cassandra:
+    serverVersion: "4.1.6"
+
+    storageConfig:
+      cassandraDataVolumeClaimSpec:
+        storageClassName: fast-ssd
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 200Gi
+
+    config:
+      cassandraYaml:
+        num_tokens: 16
+      jvmOptions:
+        heap_initial_size: "4G"
+        heap_max_size: "4G"
+        gc: G1GC
+
+    datacenters:
+      # Primary DC — deployed in the local (control-plane) cluster
+      - metadata:
+          name: dc-primary
+        size: 3
+        racks:
+          - name: rack1
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1a
+          - name: rack2
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1b
+          - name: rack3
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1c
+        resources:
+          requests:
+            cpu: "2"
+            memory: "8Gi"
+          limits:
+            cpu: "4"
+            memory: "8Gi"
+
+      # Secondary DC — deployed in the remote (data-plane) cluster
+      - metadata:
+          name: dc-secondary
+        k8sContext: remote-cluster
+        size: 3
+        racks:
+          - name: rack1
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: eu-west-1a
+          - name: rack2
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: eu-west-1b
+          - name: rack3
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: eu-west-1c
+        resources:
+          requests:
+            cpu: "2"
+            memory: "8Gi"
+          limits:
+            cpu: "4"
+            memory: "8Gi"
+
+  # Reaper only runs in one DC (control plane manages it)
+  reaper:
+    autoScheduling:
+      enabled: true
+
+# =============================================================================
+# ClientConfig — remote cluster kubeconfig
+# =============================================================================
+clientConfigs:
+  - name: remote-cluster
+    kubeConfigSecret:
+      name: remote-cluster-kubeconfig
+
+# =============================================================================
+# ReplicatedSecret — sync secrets across clusters
+# =============================================================================
+replicatedSecrets:
+  - name: cassandra-cluster-secrets
+    replicationTargets:
+      - k8sContextName: remote-cluster
+        namespace: cassandra

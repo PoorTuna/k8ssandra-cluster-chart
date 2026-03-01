@@ -1,0 +1,99 @@
+{{/*
+=======================================================================
+  Helm Test — verify the K8ssandraCluster CR exists and is accepted
+=======================================================================
+This test creates a short-lived pod that uses kubectl to verify the
+K8ssandraCluster resource was created and is being reconciled by the
+operator. It does NOT wait for the full cluster to become ready (that
+can take 5-15 min depending on size).
+*/}}
+{{- if .Values.k8ssandraCluster.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "k8ssandra-cluster.fullname" . }}-test-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ include "k8ssandra-cluster.fullname" . }}-test
+  containers:
+    - name: kubectl-test
+      image: bitnami/kubectl:latest
+      command:
+        - /bin/sh
+        - -ec
+        - |
+          echo "=== Verifying K8ssandraCluster CR exists ==="
+          kubectl get k8ssandraclusters.k8ssandra.io \
+            {{ include "k8ssandra-cluster.fullname" . }} \
+            -n {{ .Release.Namespace }} \
+            -o jsonpath='{.metadata.name}' && echo ""
+
+          echo "=== Checking K8ssandraCluster status ==="
+          kubectl get k8ssandraclusters.k8ssandra.io \
+            {{ include "k8ssandra-cluster.fullname" . }} \
+            -n {{ .Release.Namespace }} \
+            -o jsonpath='{.status.conditions[*].type}' && echo ""
+
+          echo "=== Listing CassandraDatacenters ==="
+          kubectl get cassandradatacenters -n {{ .Release.Namespace }} || true
+
+          echo "=== Test passed: K8ssandraCluster CR is present ==="
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "k8ssandra-cluster.fullname" . }}-test
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "k8ssandra-cluster.fullname" . }}-test
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+rules:
+  - apiGroups: ["k8ssandra.io"]
+    resources: ["k8ssandraclusters"]
+    verbs: ["get", "list"]
+  - apiGroups: ["cassandra.datastax.com"]
+    resources: ["cassandradatacenters"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "k8ssandra-cluster.fullname" . }}-test
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "k8ssandra-cluster.fullname" . }}-test
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "k8ssandra-cluster.fullname" . }}-test
+    namespace: {{ .Release.Namespace }}
+{{- end }}

@@ -1,0 +1,159 @@
+# =============================================================================
+# Example: Production Multi-Rack Cluster with Medusa + Reaper
+# =============================================================================
+# 9-node Cassandra across 3 AZs, G1GC tuned, S3 backups via Medusa,
+# automatic repairs via Reaper, daily differential + weekly full backups.
+#
+# Usage:
+#   helm install prod-cassandra ./k8ssandra \
+#     --namespace cassandra --create-namespace \
+#     -f examples/production-values.yaml
+# =============================================================================
+
+k8ssandraCluster:
+  enabled: true
+  auth: true
+
+  cassandra:
+    serverVersion: "4.1.6"
+
+    storageConfig:
+      cassandraDataVolumeClaimSpec:
+        storageClassName: gp3-encrypted
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 500Gi
+
+    config:
+      cassandraYaml:
+        num_tokens: 16
+        concurrent_reads: 64
+        concurrent_writes: 64
+        concurrent_counter_writes: 32
+        memtable_flush_writers: 4
+        compaction_throughput_mb_per_sec: 128
+        concurrent_compactors: 4
+        read_request_timeout_in_ms: 5000
+        write_request_timeout_in_ms: 2000
+        counter_write_request_timeout_in_ms: 5000
+        request_timeout_in_ms: 10000
+        internode_compression: dc
+        hinted_handoff_throttle_in_kb: 1024
+      jvmOptions:
+        heap_initial_size: "8G"
+        heap_max_size: "8G"
+        gc: G1GC
+        gc_g1_max_gc_pause_ms: 300
+        gc_g1_initiating_heap_occupancy_percent: 70
+        additionalJvmServerOptions:
+          - "-XX:+UseStringDeduplication"
+          - "-XX:MaxDirectMemorySize=4G"
+
+    telemetry:
+      prometheus:
+        enabled: true
+
+    datacenters:
+      - metadata:
+          name: us-east
+        size: 9
+        racks:
+          - name: rack1
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1a
+          - name: rack2
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1b
+          - name: rack3
+            nodeAffinityLabels:
+              topology.kubernetes.io/zone: us-east-1c
+        resources:
+          requests:
+            cpu: "4"
+            memory: "16Gi"
+          limits:
+            cpu: "8"
+            memory: "16Gi"
+        tolerations:
+          - key: "dedicated"
+            operator: "Equal"
+            value: "cassandra"
+            effect: "NoSchedule"
+
+  # ---------------------------------------------------------------------------
+  # Medusa — S3 backups
+  # ---------------------------------------------------------------------------
+  medusa:
+    containerImage:
+      registry: docker.io
+      repository: k8ssandra/medusa
+      tag: "0.27.0"
+      pullPolicy: IfNotPresent
+    storageProperties:
+      storageProvider: s3
+      bucketName: cassandra-backups-prod
+      region: us-east-1
+      maxBackupCount: 60
+      maxBackupAge: 0
+      concurrentTransfers: 4
+      multiPartUploadThreshold: 104857600
+      backupGracePeriodInDays: 10
+    storageCredentials:
+      name: medusa-s3-credentials
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "1"
+        memory: "1Gi"
+
+  # ---------------------------------------------------------------------------
+  # Reaper — automatic repairs
+  # ---------------------------------------------------------------------------
+  reaper:
+    autoScheduling:
+      enabled: true
+      percentUnrepairedThreshold: 10
+      periodBetweenPolls: PT10M
+      timeBeforeFirstSchedule: PT5M
+      scheduleSpreadPeriod: PT6H
+    keyspace: reaper_db
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "512Mi"
+      limits:
+        cpu: "1"
+        memory: "1Gi"
+    telemetry:
+      prometheus:
+        enabled: true
+
+# =============================================================================
+# Backup Schedules
+# =============================================================================
+medusaBackupSchedules:
+  - name: daily-differential
+    cronSchedule: "0 2 * * *"
+    backupSpec:
+      cassandraDatacenter: us-east
+      backupType: differential
+    concurrencyPolicy: Forbid
+    operationType: backup
+
+  - name: weekly-full
+    cronSchedule: "0 4 * * 0"
+    backupSpec:
+      cassandraDatacenter: us-east
+      backupType: full
+    concurrencyPolicy: Forbid
+    operationType: backup
+
+  - name: monthly-purge
+    cronSchedule: "0 6 1 * *"
+    backupSpec:
+      cassandraDatacenter: us-east
+    operationType: purge

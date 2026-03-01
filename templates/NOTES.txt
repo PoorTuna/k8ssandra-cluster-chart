@@ -1,0 +1,76 @@
+Thank you for installing {{ .Chart.Name }} (v{{ .Chart.Version }}).
+
+{{- if .Values.k8ssandraCluster.enabled }}
+
+📦 K8ssandraCluster "{{ include "k8ssandra-cluster.fullname" . }}" created in namespace "{{ .Release.Namespace }}".
+
+The k8ssandra-operator will now reconcile this resource and provision:
+  • Cassandra datacenter(s):
+  {{- range .Values.k8ssandraCluster.cassandra.datacenters }}
+    - {{ .metadata.name }} ({{ .size | default 3 }} nodes)
+  {{- end }}
+
+  {{- with .Values.k8ssandraCluster.cassandra.serverVersion }}
+  • Cassandra version: {{ . }}
+  {{- end }}
+
+  {{- if .Values.k8ssandraCluster.medusa }}
+  • Medusa backup sidecar: ENABLED
+  {{- else }}
+  • Medusa backup sidecar: disabled
+  {{- end }}
+
+  {{- if .Values.k8ssandraCluster.reaper }}
+  • Reaper anti-entropy repair: ENABLED
+  {{- else }}
+  • Reaper anti-entropy repair: disabled
+  {{- end }}
+
+  {{- if .Values.k8ssandraCluster.stargate }}
+  • Stargate API gateway: ENABLED (⚠ deprecated)
+  {{- end }}
+
+🔍 Check cluster status:
+  kubectl get k8ssandraclusters {{ include "k8ssandra-cluster.fullname" . }} -n {{ .Release.Namespace }}
+  kubectl get cassandradatacenters -n {{ .Release.Namespace }}
+  kubectl get pods -l app.kubernetes.io/instance={{ .Release.Name }} -n {{ .Release.Namespace }}
+
+{{- end }}
+
+{{- if .Values.medusaBackupSchedules }}
+
+📅 Medusa Backup Schedules:
+  {{- range .Values.medusaBackupSchedules }}
+  - {{ .name }} → {{ .cronSchedule }} ({{ .backupSpec.cassandraDatacenter }})
+  {{- end }}
+
+  kubectl get medusabackupschedules -n {{ .Release.Namespace }}
+{{- end }}
+
+{{- if .Values.k8ssandraTasks }}
+
+🔧 K8ssandra Tasks:
+  {{- range .Values.k8ssandraTasks }}
+  - {{ .name }}
+  {{- end }}
+
+  kubectl get k8ssandratasks -n {{ .Release.Namespace }}
+{{- end }}
+
+{{- if .Values.replicatedSecrets }}
+
+🔑 Replicated Secrets:
+  {{- range .Values.replicatedSecrets }}
+  - {{ .name }}
+  {{- end }}
+{{- end }}
+
+{{- if .Values.clientConfigs }}
+
+🌐 Client Configs (multi-cluster):
+  {{- range .Values.clientConfigs }}
+  - {{ .name }}
+  {{- end }}
+{{- end }}
+
+📖 Documentation: https://docs.k8ssandra.io/

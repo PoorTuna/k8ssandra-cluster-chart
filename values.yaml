@@ -1,0 +1,603 @@
+# =============================================================================
+# K8ssandra Cluster Helm Chart — values.yaml
+# =============================================================================
+# This file contains all configurable parameters for deploying a K8ssandraCluster
+# custom resource, along with optional Medusa backup schedules, K8ssandraTask
+# operational jobs, and ReplicatedSecret multi-cluster configurations.
+#
+# The k8ssandra-operator must already be installed in the target cluster.
+#
+# Reference: https://docs.k8ssandra.io/reference/crd/
+# =============================================================================
+
+# -- Override the chart name used in resource metadata.
+nameOverride: ""
+
+# -- Override the full release name used in resource metadata.
+fullnameOverride: ""
+
+# -- Common labels applied to all resources created by this chart.
+commonLabels: {}
+
+# -- Common annotations applied to all resources created by this chart.
+commonAnnotations: {}
+
+# =============================================================================
+# K8ssandraCluster Custom Resource
+# =============================================================================
+# The K8ssandraCluster CRD is the primary resource. Its metadata.name also
+# becomes the Cassandra cluster_name (unless overridden via cassandra.clusterName).
+# API Group: k8ssandra.io/v1alpha1
+# =============================================================================
+
+k8ssandraCluster:
+  # -- Whether to create the K8ssandraCluster CR.
+  enabled: true
+
+  # -- Additional labels to apply to the K8ssandraCluster resource.
+  labels: {}
+
+  # -- Additional annotations to apply to the K8ssandraCluster resource.
+  annotations: {}
+
+  # ---------------------------------------------------------------------------
+  # Authentication
+  # ---------------------------------------------------------------------------
+  # -- Whether to enable authentication in this cluster.
+  # When enabled, authentication is enforced on Cassandra, Reaper, Medusa,
+  # and Stargate nodes. It is highly recommended to always leave this on.
+  auth: true
+
+  # ---------------------------------------------------------------------------
+  # Secrets Provider
+  # ---------------------------------------------------------------------------
+  # -- Defines whether the secrets used for credentials and certs will be
+  # backed by an external secret backend (e.g. Vault). Valid values:
+  # "internal" (default) — operator manages secrets
+  # "external" — user provides secrets via a mutating webhook
+  secretsProvider: internal
+
+  # ---------------------------------------------------------------------------
+  # External Datacenters (migration support)
+  # ---------------------------------------------------------------------------
+  # -- During a migration, the operator should alter keyspace replication
+  # settings including the following external DCs. This avoids removing replicas
+  # from datacenters which are outside of the operator scope.
+  # Replication changes apply to system_* keyspaces, reaper_db, and
+  # data_endpoint_auth (Stargate).
+  externalDatacenters: []
+  # - dc-legacy-east
+  # - dc-legacy-west
+
+  # ===========================================================================
+  # Cassandra Configuration
+  # ===========================================================================
+  cassandra:
+    # -- Override the Cassandra cluster_name. If unspecified, the cluster name
+    # will match the K8ssandraCluster resource name.
+    clusterName: ""
+
+    # -- Additional seed node IPs/hostnames for migrations from an existing
+    # Cassandra cluster not managed by k8ssandra-operator. Do NOT use this
+    # for DCs managed by k8ssandra-operator.
+    additionalSeeds: []
+
+    # -- The Cassandra server version to deploy. Controls which image is used.
+    # Examples: "4.1.6", "4.0.13", "3.11.17"
+    serverVersion: "4.1.6"
+
+    # -- The Cassandra server image to use. Leave empty to use the default
+    # image for the specified serverVersion.
+    # serverImage: ""
+
+    # -- Cassandra data storage configuration.
+    storageConfig:
+      cassandraDataVolumeClaimSpec:
+        # -- Storage class name for Cassandra data PVCs.
+        # Leave empty to use the cluster default.
+        storageClassName: ""
+        # -- Access modes for Cassandra data PVCs.
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            # -- Size of the persistent volume for Cassandra data.
+            storage: 50Gi
+
+    # -- Whether to use soft (preferred) pod anti-affinity instead of hard
+    # (required) anti-affinity. Set to true for single-node dev clusters.
+    softPodAntiAffinity: false
+
+    # -------------------------------------------------------------------------
+    # Cassandra Configuration (cassandra.yaml / JVM options)
+    # -------------------------------------------------------------------------
+    config:
+      # -- Raw cassandra.yaml overrides. These are passed directly to the
+      # Cassandra configuration builder. Any valid cassandra.yaml field can be
+      # specified here.
+      cassandraYaml: {}
+        # num_tokens: 16
+        # concurrent_reads: 32
+        # concurrent_writes: 32
+        # memtable_flush_writers: 4
+        # compaction_throughput_mb_per_sec: 64
+        # concurrent_compactors: 4
+        # read_request_timeout_in_ms: 5000
+        # write_request_timeout_in_ms: 2000
+        # authenticator: PasswordAuthenticator
+        # authorizer: CassandraAuthorizer
+
+      # -- DSE-specific YAML configuration (only for DSE builds).
+      dseYaml: {}
+
+      # -- JVM options for Cassandra nodes.
+      jvmOptions:
+        # -- Initial heap size (-Xms). Should match heap_max_size for
+        # production deployments.
+        # heap_initial_size: "1G"
+
+        # -- Maximum heap size (-Xmx). Recommended: no more than 50% of
+        # container memory, capped at 8Gi for CMS or 31Gi for G1GC.
+        # heap_max_size: "1G"
+
+        # -- Garbage collector to use. Supported: G1GC, CMS, ZGC, Shenandoah,
+        # Graal, Custom. Not all values supported on all Cassandra versions.
+        gc: G1GC
+
+        # -- Additional JVM options appended to jvm-server.options.
+        # additionalJvmServerOptions: []
+
+        # -- Additional JVM options appended to jvm11-server.options.
+        # additionalJvm11ServerOptions: []
+
+    # -------------------------------------------------------------------------
+    # Datacenters
+    # -------------------------------------------------------------------------
+    # -- List of Cassandra datacenters to deploy. Each entry defines a
+    # datacenter with its own size, racks, resources, and optional overrides.
+    # At least one datacenter is required.
+    datacenters:
+      - metadata:
+          # -- Name of the datacenter. Must be unique within this cluster.
+          name: dc1
+
+        # -- Optional: reference to a K8sContext for multi-cluster deployments.
+        # k8sContext: ""
+
+        # -- Number of Cassandra nodes in this datacenter.
+        size: 3
+
+        # -- Whether to stop all pods in this datacenter. Useful for blue/green
+        # deployments or cost savings in non-production environments.
+        stopped: false
+
+        # -- Whether to use soft (preferred) pod anti-affinity for this DC.
+        # Overrides the cluster-level setting if specified.
+        # softPodAntiAffinity: false
+
+        # -- Rack definitions for topology-aware placement.
+        # If omitted, a single default rack is created.
+        racks: []
+        # - name: rack1
+        #   nodeAffinityLabels:
+        #     topology.kubernetes.io/zone: us-east-1a
+        # - name: rack2
+        #   nodeAffinityLabels:
+        #     topology.kubernetes.io/zone: us-east-1b
+        # - name: rack3
+        #   nodeAffinityLabels:
+        #     topology.kubernetes.io/zone: us-east-1c
+
+        # -- Per-datacenter resource limits for Cassandra pods.
+        resources: {}
+        # requests:
+        #   cpu: "2"
+        #   memory: "4Gi"
+        # limits:
+        #   cpu: "4"
+        #   memory: "8Gi"
+
+        # -- Per-datacenter Cassandra configuration overrides.
+        # These merge with the cluster-level cassandra.config settings.
+        config: {}
+        #   cassandraYaml: {}
+        #   jvmOptions: {}
+
+        # -- Per-datacenter storage overrides. If set, overrides the
+        # cluster-level storageConfig.
+        storageConfig: {}
+        #   cassandraDataVolumeClaimSpec:
+        #     storageClassName: "fast-ssd"
+        #     accessModes: ["ReadWriteOnce"]
+        #     resources:
+        #       requests:
+        #         storage: 100Gi
+
+        # -- Per-datacenter Stargate overrides (deprecated).
+        stargate: {}
+
+        # -- Containers to inject or override in each Cassandra pod in this DC.
+        containers: []
+
+        # -- Init containers to inject into each Cassandra pod in this DC.
+        initContainers: []
+
+        # -- Extra volumes to add to each Cassandra pod in this DC.
+        extraVolumes: {}
+
+        # -- Extra volume mounts to add to each Cassandra container in this DC.
+        extraVolumeMounts: {}
+
+        # -- Node selector for Cassandra pods in this DC.
+        nodeSelector: {}
+
+        # -- Tolerations for Cassandra pods in this DC.
+        tolerations: []
+
+        # -- Affinity rules for Cassandra pods in this DC.
+        affinity: {}
+
+        # -- Annotations for Cassandra pods in this DC.
+        podAnnotations: {}
+
+    # -------------------------------------------------------------------------
+    # SuperUser Secret
+    # -------------------------------------------------------------------------
+    # -- Reference to a secret containing superuser credentials.
+    # The secret must contain "username" and "password" keys.
+    # If not set, the operator will generate one automatically.
+    superuserSecretRef: {}
+    #   name: my-cluster-superuser
+
+    # -------------------------------------------------------------------------
+    # Service Account
+    # -------------------------------------------------------------------------
+    # -- Service account name for Cassandra pods.
+    serviceAccount: ""
+
+    # -------------------------------------------------------------------------
+    # Networking
+    # -------------------------------------------------------------------------
+    networking: {}
+    #   hostNetwork: false
+    #   nodePort:
+    #     native: 30042
+    #     internode: 30001
+
+    # -------------------------------------------------------------------------
+    # Telemetry / Monitoring
+    # -------------------------------------------------------------------------
+    telemetry: {}
+    #   prometheus:
+    #     enabled: true
+    #   mcac:
+    #     enabled: true
+
+    # -------------------------------------------------------------------------
+    # CDC (Change Data Capture)
+    # -------------------------------------------------------------------------
+    cdc: {}
+    #   pulsarServiceUrl: "pulsar://pulsar-proxy:6650"
+    #   topicPrefix: "persistent://public/default/"
+    #   cdcConcurrentProcessors: -1
+    #   cdcPollIntervalM: 1
+
+    # -------------------------------------------------------------------------
+    # Encryption
+    # -------------------------------------------------------------------------
+    # -- Client-to-node encryption stores (keystore + truststore).
+    # Must reference pre-existing Kubernetes secrets.
+    clientEncryptionStores: {}
+    #   keystoreSecretRef:
+    #     name: cassandra-client-keystore
+    #   truststoreSecretRef:
+    #     name: cassandra-client-truststore
+
+    # -- Server-to-server (internode) encryption stores.
+    serverEncryptionStores: {}
+    #   keystoreSecretRef:
+    #     name: cassandra-server-keystore
+    #   truststoreSecretRef:
+    #     name: cassandra-server-truststore
+
+    # -------------------------------------------------------------------------
+    # Containers / InitContainers / Volumes (Cluster-level)
+    # -------------------------------------------------------------------------
+    # -- Additional containers for every Cassandra pod across all DCs.
+    containers: []
+    # -- Additional init containers for every Cassandra pod across all DCs.
+    initContainers: []
+    # -- Additional volumes for every Cassandra pod across all DCs.
+    extraVolumes: {}
+    # -- Additional volume mounts for every Cassandra container across all DCs.
+    extraVolumeMounts: {}
+
+    # -------------------------------------------------------------------------
+    # Pod Priority
+    # -------------------------------------------------------------------------
+    # -- PriorityClassName for Cassandra pods.
+    # podPriorityClassName: ""
+
+    # -------------------------------------------------------------------------
+    # Tolerations (Cluster-level)
+    # -------------------------------------------------------------------------
+    tolerations: []
+
+  # ===========================================================================
+  # Medusa — Backup & Restore Sidecar
+  # ===========================================================================
+  # Set to a non-empty map to enable Medusa on every Cassandra pod.
+  # API Group: k8ssandra.io/v1alpha1 (embedded in K8ssandraCluster spec)
+  # ===========================================================================
+  medusa: {}
+  #   # -- Container image for the Medusa sidecar.
+  #   containerImage:
+  #     registry: docker.io
+  #     repository: k8ssandra/medusa
+  #     tag: "0.27.0"
+  #     pullPolicy: IfNotPresent
+  #
+  #   # -- Storage properties for backup storage.
+  #   storageProperties:
+  #     # -- Storage provider. Valid values: s3, s3_compatible, s3_rgw,
+  #     #    google_storage, azure_blobs, local, ibm_storage
+  #     storageProvider: s3
+  #
+  #     # -- Name of the S3/GCS/Azure bucket.
+  #     bucketName: my-cassandra-backups
+  #
+  #     # -- Region of the storage bucket.
+  #     region: us-east-1
+  #
+  #     # -- Prefix (path) within the bucket.
+  #     storagePrefix: ""
+  #
+  #     # -- S3-compatible endpoint host (for MinIO, etc.).
+  #     host: ""
+  #
+  #     # -- Port for S3-compatible endpoints.
+  #     port: 0
+  #
+  #     # -- Whether to use SSL for storage connections.
+  #     secure: true
+  #
+  #     # -- Maximum number of concurrent upload/download streams.
+  #     concurrentTransfers: 0
+  #
+  #     # -- Maximum number of backups to keep (0 = unlimited).
+  #     maxBackupCount: 0
+  #
+  #     # -- Maximum backup age in days (0 = unlimited).
+  #     maxBackupAge: 0
+  #
+  #     # -- File size threshold for multipart uploads (bytes).
+  #     multiPartUploadThreshold: 104857600
+  #
+  #     # -- Backup grace period in days (protects against race conditions).
+  #     backupGracePeriodInDays: 10
+  #
+  #     # -- Credential type: "role-based" or "credential-based".
+  #     credentialsType: ""
+  #
+  #     # -- Pod storage settings for local storage provider.
+  #     # podStorage: {}
+  #
+  #   # -- Reference to a secret containing storage credentials.
+  #   # The secret must contain cloud provider specific keys.
+  #   storageCredentials: {}
+  #   #   name: medusa-bucket-secret
+  #
+  #   # -- Reference to a secret containing Cassandra CQL credentials for Medusa.
+  #   cassandraUserSecretRef: {}
+  #   #   name: medusa-cassandra-user
+  #
+  #   # -- Resource requests/limits for the Medusa sidecar container.
+  #   resources: {}
+  #   #   requests:
+  #   #     cpu: "100m"
+  #   #     memory: "256Mi"
+  #   #   limits:
+  #   #     cpu: "500m"
+  #   #     memory: "512Mi"
+  #
+  #   # -- SecurityContext for the Medusa container.
+  #   securityContext: {}
+  #
+  #   # -- Initial delay in seconds for the Medusa gRPC server readiness.
+  #   initialDelay: 0
+
+  # ===========================================================================
+  # Reaper — Anti-Entropy Repair Service
+  # ===========================================================================
+  # Set to a non-empty map to enable Reaper for automatic repair scheduling.
+  # API Group: k8ssandra.io/v1alpha1 (embedded in K8ssandraCluster spec)
+  # ===========================================================================
+  reaper: {}
+  #   # -- Number of Reaper replicas.
+  #   replicas: 1
+  #
+  #   # -- Container image for Reaper.
+  #   containerImage:
+  #     registry: docker.io
+  #     repository: thelastpickle/cassandra-reaper
+  #     tag: "4.1.1"
+  #     pullPolicy: IfNotPresent
+  #
+  #   # -- Keyspace definition for Reaper's own schema.
+  #   keyspace: reaper_db
+  #
+  #   # -- Whether this Reaper is an auto-scheduling instance.
+  #   autoScheduling:
+  #     enabled: false
+  #     # repairType: AUTO
+  #     # percentUnrepairedThreshold: 10
+  #     # initialDelayPeriod: PT15S
+  #     # periodBetweenPolls: PT10M
+  #     # timeBeforeFirstSchedule: PT5M
+  #     # scheduleSpreadPeriod: PT6H
+  #     # excludedClusters: []
+  #     # excludedKeyspaces: []
+  #
+  #   # -- Resource requests/limits for Reaper.
+  #   resources: {}
+  #   #   requests:
+  #   #     cpu: "500m"
+  #   #     memory: "512Mi"
+  #   #   limits:
+  #   #     cpu: "1"
+  #   #     memory: "1Gi"
+  #
+  #   # -- SecurityContext for the Reaper container.
+  #   securityContext: {}
+  #
+  #   # -- Tolerations for Reaper pods.
+  #   tolerations: []
+  #
+  #   # -- Affinity rules for Reaper pods.
+  #   affinity: {}
+  #
+  #   # -- Service account name for Reaper pods.
+  #   ServiceAccountName: ""
+  #
+  #   # -- Additional environment variables for Reaper.
+  #   additionalEnvVars: []
+  #
+  #   # -- Telemetry / Prometheus monitoring for Reaper.
+  #   telemetry: {}
+  #   #   prometheus:
+  #   #     enabled: true
+
+  # ===========================================================================
+  # Stargate — API Gateway (DEPRECATED)
+  # ===========================================================================
+  # Stargate support is deprecated and will be removed in a future release.
+  # Set to a non-empty map to enable Stargate on every Cassandra datacenter.
+  # ===========================================================================
+  stargate: {}
+  #   # -- Number of Stargate replicas per datacenter.
+  #   size: 1
+  #
+  #   # -- Container image for Stargate.
+  #   containerImage:
+  #     registry: docker.io
+  #     repository: stargateio/stargate-4_0
+  #     tag: "v1.0.77"
+  #     pullPolicy: IfNotPresent
+  #
+  #   # -- Resource requests/limits for Stargate.
+  #   resources: {}
+  #
+  #   # -- Heap size for Stargate JVM.
+  #   heapSize: "256Mi"
+
+# =============================================================================
+# Medusa Backup Schedules (MedusaBackupSchedule CRs)
+# =============================================================================
+# Creates MedusaBackupSchedule custom resources for automated backup scheduling.
+# Requires Medusa to be enabled in the K8ssandraCluster spec above.
+# API Group: medusa.k8ssandra.io/v1alpha1
+# =============================================================================
+medusaBackupSchedules: []
+# - name: daily-backup
+#   labels: {}
+#   annotations: {}
+#   # -- Cron schedule expression (required). E.g. "0 2 * * *" = daily at 2 AM.
+#   cronSchedule: "0 2 * * *"
+#   # -- Whether this schedule is disabled. Set true to pause without deleting.
+#   disabled: false
+#   # -- Name of the CassandraDatacenter to back up (required).
+#   backupSpec:
+#     cassandraDatacenter: dc1
+#     # -- Type of backup: "differential" (default, faster) or "full".
+#     backupType: differential
+#   # -- Concurrency policy: "Allow" or "Forbid" (default).
+#   # Forbid ensures only one backup task runs at a time.
+#   concurrencyPolicy: Forbid
+#   # -- Operation type: "backup" (default) or "purge".
+#   operationType: backup
+#
+# - name: weekly-full-backup
+#   cronSchedule: "0 4 * * 0"
+#   backupSpec:
+#     cassandraDatacenter: dc1
+#     backupType: full
+#   operationType: backup
+
+# =============================================================================
+# K8ssandra Tasks (K8ssandraTask CRs)
+# =============================================================================
+# Creates K8ssandraTask custom resources for one-shot or scheduled operational
+# tasks such as compaction, cleanup, repair, rebuild, scrub, move, etc.
+# API Group: control.k8ssandra.io/v1alpha1
+# =============================================================================
+k8ssandraTasks: []
+# - name: weekly-cleanup
+#   labels: {}
+#   annotations: {}
+#   # -- Reference to the K8ssandraCluster this task operates on.
+#   # Defaults to the cluster created by this chart if omitted.
+#   # cluster:
+#   #   name: my-cluster
+#   #   namespace: cassandra
+#   # -- Target specific datacenters. If omitted, targets all DCs.
+#   datacenters: []
+#   # -- How to handle concurrency across DCs.
+#   # "Forbid" (default): sequential processing across DCs.
+#   # "Allow": parallel processing across all DCs simultaneously.
+#   dcConcurrencyPolicy: Forbid
+#   # -- Template defining the CassandraTask that will be created per DC.
+#   template:
+#     # -- Concurrency with other active tasks.
+#     # "Forbid" (default): only one task runs at a time.
+#     # "Allow": run concurrently with other tasks.
+#     concurrencyPolicy: Forbid
+#     # -- Earliest execution time (ISO 8601). Omit for immediate execution.
+#     # scheduledTime: "2024-01-15T02:00:00Z"
+#     # -- TTL in seconds after task completion before cleanup. 0 = no cleanup.
+#     # ttlSecondsAfterFinished: 86400
+#     # -- Restart policy for failed tasks: "Never" (default) or "OnFailure".
+#     # restartPolicy: Never
+#     # -- Job definitions for this task.
+#     jobs:
+#       - name: cleanup-all
+#         # -- Command to run. Valid commands include:
+#         # cleanup, compact, compaction, decommission, drain, forcecompact,
+#         # garbagecollect, move, rebuild, repair, replacenode, resetlocalschema,
+#         # scrub, upgradesstables
+#         command: cleanup
+#         args: {}
+#         # keyspace_name: my_keyspace
+#         # tables: ["table1", "table2"]
+
+# =============================================================================
+# Replicated Secrets (ReplicatedSecret CRs)
+# =============================================================================
+# Creates ReplicatedSecret custom resources for multi-cluster secret replication.
+# API Group: replication.k8ssandra.io/v1alpha1
+# =============================================================================
+replicatedSecrets: []
+# - name: multi-dc-secrets
+#   labels: {}
+#   annotations: {}
+#   # -- Labels to select which secrets to replicate.
+#   # Selector matching is performed against secret labels in the source namespace.
+#   replicationTargets: []
+#   #   - k8sContextName: remote-cluster
+#   #     namespace: cassandra
+#   #     targetPrefix: ""
+
+# =============================================================================
+# Client Configs (ClientConfig CRs)
+# =============================================================================
+# Creates ClientConfig custom resources for multi-cluster operator communication.
+# API Group: config.k8ssandra.io/v1beta1
+# =============================================================================
+clientConfigs: []
+# - name: remote-cluster
+#   labels: {}
+#   annotations: {}
+#   # -- Override context name. Defaults to the ClientConfig resource name.
+#   contextName: ""
+#   # -- Reference to a secret containing the kubeconfig for the remote cluster.
+#   kubeConfigSecret:
+#     name: remote-kubeconfig-secret

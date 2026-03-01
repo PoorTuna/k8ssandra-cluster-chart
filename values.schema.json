@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "K8ssandra Cluster Helm Chart Values",
+  "description": "Schema for validating values.yaml of the k8ssandra-cluster Helm chart.",
+  "type": "object",
+  "properties": {
+    "nameOverride": {
+      "type": "string",
+      "description": "Override the chart name used in resource metadata."
+    },
+    "fullnameOverride": {
+      "type": "string",
+      "description": "Override the full release name used in resource metadata."
+    },
+    "commonLabels": {
+      "type": "object",
+      "description": "Common labels applied to all resources.",
+      "additionalProperties": { "type": "string" }
+    },
+    "commonAnnotations": {
+      "type": "object",
+      "description": "Common annotations applied to all resources.",
+      "additionalProperties": { "type": "string" }
+    },
+    "k8ssandraCluster": {
+      "type": "object",
+      "description": "K8ssandraCluster custom resource configuration.",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether to create the K8ssandraCluster CR.",
+          "default": true
+        },
+        "labels": {
+          "type": "object",
+          "description": "Additional labels for the K8ssandraCluster resource.",
+          "additionalProperties": { "type": "string" }
+        },
+        "annotations": {
+          "type": "object",
+          "description": "Additional annotations for the K8ssandraCluster resource.",
+          "additionalProperties": { "type": "string" }
+        },
+        "auth": {
+          "type": "boolean",
+          "description": "Whether to enable authentication. Recommended: true.",
+          "default": true
+        },
+        "secretsProvider": {
+          "type": "string",
+          "description": "Secrets backend: 'internal' or 'external'.",
+          "enum": ["internal", "external"],
+          "default": "internal"
+        },
+        "externalDatacenters": {
+          "type": "array",
+          "description": "External DC names for migration replication settings.",
+          "items": { "type": "string" }
+        },
+        "cassandra": {
+          "type": "object",
+          "description": "Cassandra cluster configuration.",
+          "required": ["datacenters"],
+          "properties": {
+            "clusterName": {
+              "type": "string",
+              "description": "Override the Cassandra cluster_name."
+            },
+            "additionalSeeds": {
+              "type": "array",
+              "description": "Additional seed IPs for migration from unmanaged clusters.",
+              "items": { "type": "string" }
+            },
+            "serverVersion": {
+              "type": "string",
+              "description": "Cassandra server version to deploy.",
+              "examples": ["4.1.6", "4.0.13", "3.11.17"]
+            },
+            "serverImage": {
+              "type": "string",
+              "description": "Custom Cassandra server image override."
+            },
+            "softPodAntiAffinity": {
+              "type": "boolean",
+              "description": "Use soft (preferred) instead of hard pod anti-affinity.",
+              "default": false
+            },
+            "podPriorityClassName": {
+              "type": "string",
+              "description": "PriorityClassName for Cassandra pods."
+            },
+            "serviceAccount": {
+              "type": "string",
+              "description": "Service account name for Cassandra pods."
+            },
+            "storageConfig": {
+              "type": "object",
+              "description": "Default storage configuration for all DCs.",
+              "properties": {
+                "cassandraDataVolumeClaimSpec": {
+                  "type": "object",
+                  "properties": {
+                    "storageClassName": {
+                      "type": "string",
+                      "description": "StorageClass for Cassandra data PVCs."
+                    },
+                    "accessModes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany"]
+                      }
+                    },
+                    "resources": {
+                      "type": "object",
+                      "properties": {
+                        "requests": {
+                          "type": "object",
+                          "properties": {
+                            "storage": {
+                              "type": "string",
+                              "description": "Storage size for Cassandra data.",
+                              "pattern": "^[0-9]+(Gi|Mi|Ti|G|M|T)$"
+                            }
+                          },
+                          "required": ["storage"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "config": {
+              "type": "object",
+              "description": "Cassandra configuration (cassandra.yaml, JVM options).",
+              "properties": {
+                "cassandraYaml": {
+                  "type": "object",
+                  "description": "Raw cassandra.yaml overrides.",
+                  "additionalProperties": true
+                },
+                "dseYaml": {
+                  "type": "object",
+                  "description": "DSE-specific YAML configuration.",
+                  "additionalProperties": true
+                },
+                "jvmOptions": {
+                  "type": "object",
+                  "description": "JVM options for Cassandra.",
+                  "properties": {
+                    "heap_initial_size": {
+                      "type": "string",
+                      "description": "Initial heap size (-Xms)."
+                    },
+                    "heap_max_size": {
+                      "type": "string",
+                      "description": "Max heap size (-Xmx)."
+                    },
+                    "gc": {
+                      "type": "string",
+                      "description": "Garbage collector to use.",
+                      "enum": ["G1GC", "CMS", "ZGC", "Shenandoah", "Graal", "Custom"],
+                      "default": "G1GC"
+                    },
+                    "additionalJvmServerOptions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "additionalJvm11ServerOptions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "additionalJvm8ServerOptions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "additionalOptions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "networking": {
+              "type": "object",
+              "description": "Networking settings.",
+              "additionalProperties": true
+            },
+            "telemetry": {
+              "type": "object",
+              "description": "Telemetry / Prometheus monitoring settings.",
+              "additionalProperties": true
+            },
+            "cdc": {
+              "type": "object",
+              "description": "CDC (Change Data Capture) settings.",
+              "additionalProperties": true
+            },
+            "clientEncryptionStores": {
+              "type": "object",
+              "description": "Client-to-node encryption stores.",
+              "additionalProperties": true
+            },
+            "serverEncryptionStores": {
+              "type": "object",
+              "description": "Server-to-server encryption stores.",
+              "additionalProperties": true
+            },
+            "superuserSecretRef": {
+              "type": "object",
+              "description": "Reference to superuser credentials secret.",
+              "properties": {
+                "name": { "type": "string" }
+              }
+            },
+            "containers": {
+              "type": "array",
+              "description": "Additional containers for every Cassandra pod."
+            },
+            "initContainers": {
+              "type": "array",
+              "description": "Additional init containers for every Cassandra pod."
+            },
+            "extraVolumes": {
+              "type": "object",
+              "description": "Additional volumes for every Cassandra pod.",
+              "additionalProperties": true
+            },
+            "extraVolumeMounts": {
+              "type": "object",
+              "description": "Additional volume mounts for every Cassandra container.",
+              "additionalProperties": true
+            },
+            "tolerations": {
+              "type": "array",
+              "description": "Cluster-level tolerations.",
+              "items": { "type": "object" }
+            },
+            "datacenters": {
+              "type": "array",
+              "description": "List of Cassandra datacenters to deploy.",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["metadata", "size"],
+                "properties": {
+                  "metadata": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Datacenter name.",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "k8sContext": {
+                    "type": "string",
+                    "description": "K8s context for multi-cluster deployments."
+                  },
+                  "size": {
+                    "type": "integer",
+                    "description": "Number of Cassandra nodes.",
+                    "minimum": 1,
+                    "default": 3
+                  },
+                  "stopped": {
+                    "type": "boolean",
+                    "description": "Whether to stop pods in this DC.",
+                    "default": false
+                  },
+                  "softPodAntiAffinity": {
+                    "type": "boolean",
+                    "description": "Use soft pod anti-affinity for this DC."
+                  },
+                  "racks": {
+                    "type": "array",
+                    "description": "Rack definitions for topology-aware placement.",
+                    "items": {
+                      "type": "object",
+                      "required": ["name"],
+                      "properties": {
+                        "name": { "type": "string" },
+                        "nodeAffinityLabels": {
+                          "type": "object",
+                          "additionalProperties": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "resources": {
+                    "type": "object",
+                    "description": "Resource limits/requests for this DC.",
+                    "additionalProperties": true
+                  },
+                  "config": {
+                    "type": "object",
+                    "description": "Per-DC configuration overrides.",
+                    "additionalProperties": true
+                  },
+                  "storageConfig": {
+                    "type": "object",
+                    "description": "Per-DC storage overrides.",
+                    "additionalProperties": true
+                  },
+                  "stargate": {
+                    "type": "object",
+                    "description": "Per-DC Stargate overrides (deprecated).",
+                    "additionalProperties": true
+                  },
+                  "containers": { "type": "array" },
+                  "initContainers": { "type": "array" },
+                  "extraVolumes": { "type": "object" },
+                  "extraVolumeMounts": { "type": "object" },
+                  "nodeSelector": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  },
+                  "tolerations": {
+                    "type": "array",
+                    "items": { "type": "object" }
+                  },
+                  "affinity": { "type": "object" },
+                  "podAnnotations": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "medusa": {
+          "type": "object",
+          "description": "Medusa backup sidecar configuration.",
+          "additionalProperties": true
+        },
+        "reaper": {
+          "type": "object",
+          "description": "Reaper anti-entropy repair configuration.",
+          "additionalProperties": true
+        },
+        "stargate": {
+          "type": "object",
+          "description": "Stargate API gateway configuration (deprecated).",
+          "additionalProperties": true
+        }
+      }
+    },
+    "medusaBackupSchedules": {
+      "type": "array",
+      "description": "List of MedusaBackupSchedule CRs to create.",
+      "items": {
+        "type": "object",
+        "required": ["name", "cronSchedule", "backupSpec"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the backup schedule resource.",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "annotations": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "cronSchedule": {
+            "type": "string",
+            "description": "Cron expression for the backup schedule.",
+            "minLength": 1
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Disable this schedule without deleting it."
+          },
+          "backupSpec": {
+            "type": "object",
+            "required": ["cassandraDatacenter"],
+            "properties": {
+              "cassandraDatacenter": {
+                "type": "string",
+                "description": "Target CassandraDatacenter name.",
+                "minLength": 1
+              },
+              "backupType": {
+                "type": "string",
+                "description": "Backup type: 'differential' or 'full'.",
+                "enum": ["differential", "full"],
+                "default": "differential"
+              }
+            }
+          },
+          "concurrencyPolicy": {
+            "type": "string",
+            "description": "Concurrency: 'Allow' or 'Forbid'.",
+            "enum": ["Allow", "Forbid"]
+          },
+          "operationType": {
+            "type": "string",
+            "description": "Operation: 'backup' or 'purge'.",
+            "enum": ["backup", "purge"],
+            "default": "backup"
+          }
+        }
+      }
+    },
+    "k8ssandraTasks": {
+      "type": "array",
+      "description": "List of K8ssandraTask CRs to create.",
+      "items": {
+        "type": "object",
+        "required": ["name", "template"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the task resource.",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "annotations": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "cluster": {
+            "type": "object",
+            "description": "Explicit cluster reference. Defaults to this chart's cluster.",
+            "properties": {
+              "name": { "type": "string" },
+              "namespace": { "type": "string" }
+            }
+          },
+          "datacenters": {
+            "type": "array",
+            "description": "Target DC names. Omit for all DCs.",
+            "items": { "type": "string" }
+          },
+          "dcConcurrencyPolicy": {
+            "type": "string",
+            "description": "DC concurrency: 'Forbid' (sequential) or 'Allow' (parallel).",
+            "enum": ["Forbid", "Allow"]
+          },
+          "template": {
+            "type": "object",
+            "required": ["jobs"],
+            "properties": {
+              "concurrencyPolicy": {
+                "type": "string",
+                "enum": ["Forbid", "Allow"]
+              },
+              "scheduledTime": {
+                "type": "string",
+                "description": "Earliest execution time (ISO 8601).",
+                "format": "date-time"
+              },
+              "ttlSecondsAfterFinished": {
+                "type": "integer",
+                "description": "TTL before cleanup. 0 = no cleanup.",
+                "minimum": 0
+              },
+              "restartPolicy": {
+                "type": "string",
+                "enum": ["Never", "OnFailure"]
+              },
+              "jobs": {
+                "type": "array",
+                "description": "Job definitions.",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["name", "command"],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "command": {
+                      "type": "string",
+                      "description": "Cassandra command to execute.",
+                      "minLength": 1
+                    },
+                    "args": {
+                      "type": "object",
+                      "description": "Command arguments.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "replicatedSecrets": {
+      "type": "array",
+      "description": "List of ReplicatedSecret CRs to create.",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "annotations": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "replicationTargets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "k8sContextName": { "type": "string" },
+                "namespace": { "type": "string" },
+                "targetPrefix": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clientConfigs": {
+      "type": "array",
+      "description": "List of ClientConfig CRs to create.",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "annotations": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "contextName": {
+            "type": "string",
+            "description": "Override context name; defaults to resource name."
+          },
+          "kubeConfigSecret": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Secret name containing the kubeconfig."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

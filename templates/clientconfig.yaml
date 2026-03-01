@@ -1,0 +1,35 @@
+{{/*
+=======================================================================
+  ClientConfig Custom Resources
+  API Group: config.k8ssandra.io/v1beta1
+=======================================================================
+Creates one ClientConfig CR per entry in .Values.clientConfigs.
+Used for multi-cluster operator communication (remote kubeconfigs).
+*/}}
+{{- range .Values.clientConfigs }}
+---
+apiVersion: config.k8ssandra.io/v1beta1
+kind: ClientConfig
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: client-config
+    {{- with .labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $annot := include "k8ssandra-cluster.renderAnnotations" (dict "common" $.Values.commonAnnotations "extra" .annotations) }}
+  {{- if $annot }}
+  annotations:
+    {{- $annot | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .contextName }}
+  contextName: {{ . | quote }}
+  {{- end }}
+  {{- with .kubeConfigSecret }}
+  kubeConfigSecret:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

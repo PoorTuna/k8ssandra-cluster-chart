@@ -1,0 +1,49 @@
+# =============================================================================
+# Example: Minimal Development Cluster
+# =============================================================================
+# Single-node Cassandra with soft anti-affinity (works on single-node k8s).
+# No backups, no Reaper. Good for local development / CI.
+#
+# Usage:
+#   helm install dev-cassandra ./k8ssandra -f examples/dev-values.yaml
+# =============================================================================
+
+k8ssandraCluster:
+  enabled: true
+
+  # Disable auth for quick local dev (NOT for production!)
+  auth: false
+
+  cassandra:
+    serverVersion: "4.1.6"
+
+    # Single node — must use soft anti-affinity
+    softPodAntiAffinity: true
+
+    # Minimal storage for dev
+    storageConfig:
+      cassandraDataVolumeClaimSpec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+
+    # Small heap for dev environments
+    config:
+      jvmOptions:
+        heap_initial_size: "512M"
+        heap_max_size: "512M"
+        gc: G1GC
+
+    datacenters:
+      - metadata:
+          name: dc1
+        size: 1
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "1"
+            memory: "2Gi"

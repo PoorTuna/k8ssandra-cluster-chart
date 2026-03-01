@@ -1,0 +1,49 @@
+{{/*
+=======================================================================
+  MedusaBackupSchedule Custom Resources
+  API Group: medusa.k8ssandra.io/v1alpha1
+=======================================================================
+Creates one MedusaBackupSchedule CR per entry in .Values.medusaBackupSchedules.
+Requires that Medusa is enabled on the K8ssandraCluster.
+*/}}
+{{- range .Values.medusaBackupSchedules }}
+---
+apiVersion: medusa.k8ssandra.io/v1alpha1
+kind: MedusaBackupSchedule
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: medusa-backup-schedule
+    {{- with .labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $annot := include "k8ssandra-cluster.renderAnnotations" (dict "common" $.Values.commonAnnotations "extra" .annotations) }}
+  {{- if $annot }}
+  annotations:
+    {{- $annot | nindent 4 }}
+  {{- end }}
+spec:
+  # -- Cron schedule expression (required)
+  cronSchedule: {{ .cronSchedule | quote }}
+
+  # -- Backup specification
+  backupSpec:
+    cassandraDatacenter: {{ .backupSpec.cassandraDatacenter | quote }}
+    {{- with .backupSpec.backupType }}
+    backupType: {{ . }}
+    {{- end }}
+
+  {{- if .disabled }}
+  disabled: {{ .disabled }}
+  {{- end }}
+
+  {{- with .concurrencyPolicy }}
+  concurrencyPolicy: {{ . }}
+  {{- end }}
+
+  {{- with .operationType }}
+  operationType: {{ . }}
+  {{- end }}
+{{- end }}

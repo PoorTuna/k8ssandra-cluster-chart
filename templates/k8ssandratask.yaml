@@ -1,0 +1,73 @@
+{{/*
+=======================================================================
+  K8ssandraTask Custom Resources
+  API Group: control.k8ssandra.io/v1alpha1
+=======================================================================
+Creates one K8ssandraTask CR per entry in .Values.k8ssandraTasks.
+Each task targets the K8ssandraCluster created by this chart (by default)
+or can reference an external cluster.
+*/}}
+{{- range .Values.k8ssandraTasks }}
+---
+apiVersion: control.k8ssandra.io/v1alpha1
+kind: K8ssandraTask
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: k8ssandra-task
+    {{- with .labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $annot := include "k8ssandra-cluster.renderAnnotations" (dict "common" $.Values.commonAnnotations "extra" .annotations) }}
+  {{- if $annot }}
+  annotations:
+    {{- $annot | nindent 4 }}
+  {{- end }}
+spec:
+  # -- Cluster reference
+  cluster:
+    {{- if .cluster }}
+    {{- toYaml .cluster | nindent 4 }}
+    {{- else }}
+    name: {{ include "k8ssandra-cluster.fullname" $ }}
+    namespace: {{ $.Release.Namespace }}
+    {{- end }}
+
+  {{- with .datacenters }}
+  datacenters:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  {{- with .dcConcurrencyPolicy }}
+  dcConcurrencyPolicy: {{ . }}
+  {{- end }}
+
+  template:
+    {{- with .template.concurrencyPolicy }}
+    concurrencyPolicy: {{ . }}
+    {{- end }}
+
+    {{- with .template.scheduledTime }}
+    scheduledTime: {{ . | quote }}
+    {{- end }}
+
+    {{- with .template.ttlSecondsAfterFinished }}
+    ttlSecondsAfterFinished: {{ . }}
+    {{- end }}
+
+    {{- with .template.restartPolicy }}
+    restartPolicy: {{ . }}
+    {{- end }}
+
+    jobs:
+    {{- range .template.jobs }}
+      - name: {{ .name }}
+        command: {{ .command }}
+        {{- with .args }}
+        args:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    {{- end }}
+{{- end }}

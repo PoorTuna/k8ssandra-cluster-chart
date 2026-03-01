@@ -1,0 +1,254 @@
+{{/*
+=======================================================================
+  K8ssandraCluster Custom Resource
+  API Group: k8ssandra.io/v1alpha1
+=======================================================================
+*/}}
+{{- if .Values.k8ssandraCluster.enabled }}
+apiVersion: k8ssandra.io/v1alpha1
+kind: K8ssandraCluster
+metadata:
+  name: {{ include "k8ssandra-cluster.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k8ssandra-cluster.labels" . | nindent 4 }}
+    {{- with .Values.k8ssandraCluster.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $annot := include "k8ssandra-cluster.renderAnnotations" (dict "common" .Values.commonAnnotations "extra" .Values.k8ssandraCluster.annotations) }}
+  {{- if $annot }}
+  annotations:
+    {{- $annot | nindent 4 }}
+  {{- end }}
+spec:
+  # ---------------------------------------------------------------------------
+  # Authentication
+  # ---------------------------------------------------------------------------
+  auth: {{ .Values.k8ssandraCluster.auth }}
+
+  # ---------------------------------------------------------------------------
+  # Secrets Provider
+  # ---------------------------------------------------------------------------
+  {{- if .Values.k8ssandraCluster.secretsProvider }}
+  secretsProvider: {{ .Values.k8ssandraCluster.secretsProvider }}
+  {{- end }}
+
+  # ---------------------------------------------------------------------------
+  # External Datacenters
+  # ---------------------------------------------------------------------------
+  {{- with .Values.k8ssandraCluster.externalDatacenters }}
+  externalDatacenters:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # ---------------------------------------------------------------------------
+  # Cassandra
+  # ---------------------------------------------------------------------------
+  cassandra:
+    {{- with .Values.k8ssandraCluster.cassandra.clusterName }}
+    clusterName: {{ . | quote }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.additionalSeeds }}
+    additionalSeeds:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.serverVersion }}
+    serverVersion: {{ . | quote }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.serverImage }}
+    serverImage: {{ . | quote }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.softPodAntiAffinity }}
+    softPodAntiAffinity: {{ . }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.podPriorityClassName }}
+    podPriorityClassName: {{ . | quote }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.serviceAccount }}
+    serviceAccount: {{ . | quote }}
+    {{- end }}
+
+    # -- Storage --
+    {{- with .Values.k8ssandraCluster.cassandra.storageConfig }}
+    storageConfig:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Configuration --
+    {{- with .Values.k8ssandraCluster.cassandra.config }}
+    config:
+      {{- if .cassandraYaml }}
+      cassandraYaml:
+        {{- toYaml .cassandraYaml | nindent 8 }}
+      {{- end }}
+      {{- if .dseYaml }}
+      dseYaml:
+        {{- toYaml .dseYaml | nindent 8 }}
+      {{- end }}
+      {{- if .jvmOptions }}
+      jvmOptions:
+        {{- toYaml .jvmOptions | nindent 8 }}
+      {{- end }}
+    {{- end }}
+
+    # -- Networking --
+    {{- with .Values.k8ssandraCluster.cassandra.networking }}
+    networking:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Telemetry --
+    {{- with .Values.k8ssandraCluster.cassandra.telemetry }}
+    telemetry:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- CDC --
+    {{- with .Values.k8ssandraCluster.cassandra.cdc }}
+    cdc:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Encryption --
+    {{- with .Values.k8ssandraCluster.cassandra.clientEncryptionStores }}
+    clientEncryptionStores:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.serverEncryptionStores }}
+    serverEncryptionStores:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- SuperUser --
+    {{- with .Values.k8ssandraCluster.cassandra.superuserSecretRef }}
+    superuserSecretRef:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Containers / Volumes (Cluster-wide) --
+    {{- with .Values.k8ssandraCluster.cassandra.containers }}
+    containers:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.initContainers }}
+    initContainers:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.extraVolumes }}
+    extraVolumes:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    {{- with .Values.k8ssandraCluster.cassandra.extraVolumeMounts }}
+    extraVolumeMounts:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Tolerations (Cluster-wide) --
+    {{- with .Values.k8ssandraCluster.cassandra.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
+    # -- Datacenters --
+    datacenters:
+    {{- range .Values.k8ssandraCluster.cassandra.datacenters }}
+      - metadata:
+          name: {{ .metadata.name }}
+        {{- with .k8sContext }}
+        k8sContext: {{ . | quote }}
+        {{- end }}
+        size: {{ .size | default 3 }}
+        {{- if .stopped }}
+        stopped: {{ .stopped }}
+        {{- end }}
+        {{- with .softPodAntiAffinity }}
+        softPodAntiAffinity: {{ . }}
+        {{- end }}
+        {{- with .racks }}
+        racks:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .config }}
+        config:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .storageConfig }}
+        storageConfig:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .stargate }}
+        stargate:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .containers }}
+        containers:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .initContainers }}
+        initContainers:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .extraVolumes }}
+        extraVolumes:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .extraVolumeMounts }}
+        extraVolumeMounts:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .nodeSelector }}
+        nodeSelector:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .tolerations }}
+        tolerations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .affinity }}
+        affinity:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .podAnnotations }}
+        podAnnotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    {{- end }}
+
+  # ---------------------------------------------------------------------------
+  # Medusa
+  # ---------------------------------------------------------------------------
+  {{- with .Values.k8ssandraCluster.medusa }}
+  medusa:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # ---------------------------------------------------------------------------
+  # Reaper
+  # ---------------------------------------------------------------------------
+  {{- with .Values.k8ssandraCluster.reaper }}
+  reaper:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # ---------------------------------------------------------------------------
+  # Stargate (DEPRECATED)
+  # ---------------------------------------------------------------------------
+  {{- with .Values.k8ssandraCluster.stargate }}
+  stargate:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
